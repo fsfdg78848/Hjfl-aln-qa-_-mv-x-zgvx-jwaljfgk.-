@@ -137,4 +137,4 @@ void MainMenu::update(float timeElapsed)
 			mMenuTouchDown = false;
 			const Vec2f touchEnd = mMenuTouchCurrentPosition;
 			const float menuCenterX = mRect.width * 0.5f;
-			const float
+			const floa
