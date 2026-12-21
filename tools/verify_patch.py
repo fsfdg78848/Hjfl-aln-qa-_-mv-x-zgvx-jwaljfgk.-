@@ -51,8 +51,8 @@ def main() -> int:
     failed |= not (parts_ok and cpp_ok)
 
     importer_hashes = [
-        "b7b3f3aef7dc84b6bf77bfcf3c908acc31c275e2b4b0e0305e10db49d8b250ab",
-        "7cb6d2b99ce2e5d82c82c67a40f28c3f9d6f5a4fbb7b61d1e09f4fa7990b6a7b",
+        "1703ff5bb4e3a35097052b489793701bd7033f91bb0585303373ff8f86d50c1f",
+        "43b30b3ee55396abd9f07b58c2223f36935ff7c4334c51e9f3c6eaacbd83a19e",
     ]
     importer, importer_parts_ok = verify_parts("import_rsdkv4_s1_menu_assets.py", importer_hashes)
     importer_ok = sha(importer) == EXPECTED_IMPORTER
