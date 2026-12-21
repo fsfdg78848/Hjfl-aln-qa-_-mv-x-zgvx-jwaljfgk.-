@@ -1,0 +1,66 @@
+transformPenPoint({ x1, y0, z }, scale, time);
+		const Point3D c = transformPenPoint({ x0, y1, z }, scale, time);
+		const Point3D d = transformPenPoint({ x1, y1, z }, scale, time);
+		quad(mesh, projectPenPoint(a, cx, cy), projectPenPoint(b, cx, cy), projectPenPoint(c, cx, cy), projectPenPoint(d, cx, cy), fade(color, alpha));
+	}
+
+	void background(Drawer& drawer, float width, float height, float time, float alpha)
+	{
+		drawer.setBlendMode(BlendMode::ALPHA);
+		drawer.drawRect(Recti(0, 0, (int)width, (int)height), Color(0.985f, 0.982f, 0.972f, alpha));
+
+		const Color ornament = fade(Color(0.78f, 0.69f, 0.60f, 1.0f), 0.30f * alpha);
+		const float drift = sinf(time * 0.16f) * 2.0f;
+		ring(drawer, width * 0.53f, -35.0f + drift, 142.0f, 124.0f, 0.20f + time * 0.025f, 2.82f + time * 0.025f, ornament, 54);
+		ring(drawer, width * 0.53f, -35.0f + drift, 142.0f, 124.0f, 3.45f - time * 0.018f, 5.65f - time * 0.018f, ornament, 54);
+		ring(drawer, width * 0.72f, 8.0f - drift, 94.0f, 78.0f, 0.30f - time * 0.03f, 2.60f - time * 0.03f, fade(ornament, 0.65f), 42);
+		ring(drawer, 34.0f, height * 0.56f, 66.0f, 58.0f, -1.8f, 0.9f, fade(ornament, 0.55f), 32);
+
+		// Small gaps and short radial bars make the rings read as the original
+		// RSDK menu's segmented mechanical backdrop without requiring its mesh files.
+		for (int i = 0; i < 9; ++i)
+		{
+			const float a = -1.1f + (float)i * 0.23f;
+			const float x = width * 0.53f + cosf(a) * 134.0f;
+			const float y = -35.0f + sinf(a) * 134.0f;
+			rotatedRect(drawer, x, y, 18.0f, 5.0f, a + 1.5707963f, fade(ornament, 0.9f));
+		}
+
+		// The red dashed route is a 2D counterpart of the animated guide lines.
+		for (int i = 0; i < 11; ++i)
+		{
+			const float x = width * 0.61f + (float)i * 13.0f - fmodf(time * 2.0f, 13.0f);
+			const float y = height * 0.67f - (float)i * 5.0f;
+			rotatedRect(drawer, x, y, 8.0f, 4.0f, -0.38f, fade(Color(0.83f, 0.03f, 0.04f, 1.0f), alpha));
+		}
+	}
+
+	void buttonDisc(Drawer& drawer, float cx, float cy, float radius, float alpha, bool selected)
+	{
+		disc(drawer, cx + 2.0f, cy + 3.0f, radius + 1.0f, radius + 1.0f, fade(Color(0.15f, 0.13f, 0.11f, 1.0f), alpha * 0.18f));
+		disc(drawer, cx, cy, radius + 1.6f, radius + 1.6f, fade(Color(0.035f, 0.035f, 0.035f, 1.0f), alpha));
+		disc(drawer, cx, cy, radius - 0.2f, radius - 0.2f, fade(selected ? Color(1.0f, 0.98f, 0.0f, 1.0f) : Color(0.99f, 0.94f, 0.0f, 1.0f), alpha));
+		ring(drawer, cx - radius * 0.12f, cy - radius * 0.18f, radius * 0.82f, radius * 0.76f, 3.45f, 5.75f,
+			fade(Color(1.0f, 1.0f, 0.38f, 1.0f), alpha * 0.45f), 24);
+	}
+
+	void marker(Drawer& drawer, float cx, float cy, float scale, float time, float alpha)
+	{
+		// A small procedural 3D marker model. Cylinder faces are depth-sorted,
+		// perspective-projected, then submitted through S3AIR's P2_C4 mesh path.
+		Mesh mesh;
+		appendPenCylinder(mesh, cx, cy, scale, -40.0f, 31.0f, 6.6f, Color(0.035f, 0.045f, 0.04f, 1.0f), time, alpha);
+		appendPenCylinder(mesh, cx, cy, scale, -19.0f, 13.0f, 6.85f, Color(0.015f, 0.39f, 0.15f, 1.0f), time, alpha);
+		appendPenCylinder(mesh, cx, cy, scale, -44.0f, -36.0f, 6.8f, Color(0.018f, 0.025f, 0.025f, 1.0f), time, alpha);
+		appendPenCylinder(mesh, cx, cy, scale, 27.0f, 42.0f, 6.8f, Color(0.055f, 0.065f, 0.06f, 1.0f), time, alpha);
+		for (int i = 0; i < 5; ++i)
+			appendPenCylinder(mesh, cx, cy, scale, 27.0f + (float)i * 2.3f, 28.0f + (float)i * 2.3f, 6.95f, Color(0.24f, 0.26f, 0.25f, 1.0f), time, alpha, 18);
+		appendPenStripe(mesh, cx, cy, scale, -3.8f, -16.0f, -2.8f, 10.0f, 6.2f, time, Color(0.36f, 0.84f, 0.45f, 1.0f), alpha);
+		for (int i = 0; i < 4; ++i)
+			appendPenStripe(mesh, cx, cy, scale, 0.0f, -12.0f + (float)i * 5.0f, 2.8f, -11.1f + (float)i * 5.0f, 6.95f, time, Color(0.93f, 0.97f, 0.90f, 1.0f), alpha);
+		appendPenCap(mesh, cx, cy, scale, -44.0f, 6.8f, time, Color(0.025f, 0.03f, 0.03f, 1.0f), alpha);
+		appendPenCap(mesh, cx, cy, scale, 42.0f, 6.7f, time, Color(0.035f, 0.04f, 0.04f, 1.0f), alpha);
+		submit(drawer, mesh);
+	}
+
+	void stopwatch(Drawe
