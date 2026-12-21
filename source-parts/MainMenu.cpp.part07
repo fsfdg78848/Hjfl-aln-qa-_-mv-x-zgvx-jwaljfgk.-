@@ -93,21 +93,4 @@
 
 		if (entry.mData == mainmenu::NORMAL_GAME)
 		{
-			drawRSDKTexturedMesh(drawer, viewport, a.mJPCartridge, a.mPackageJP, worldX, -6.0f, z,
-				sinf(time * 0.85f) * 0.12f + 0.12f, time * 0.72f, 0.0f, 1.0f);
-		}
-		else if (entry.mData == mainmenu::TIME_ATTACK && a.mTimeAttack.mLoaded && a.mIntro.isValid())
-		{
-			drawRSDKTexturedMesh(drawer, viewport, a.mTimeAttack, a.mIntro, worldX, -6.0f, z,
-				0.0f, sinf(time * 0.85f) * 0.5f, 0.0f, 1.0f, (int)(time * 8.0f));
-		}
-		else if (entry.mData == mainmenu::OPTIONS && a.mOptions.mLoaded && a.mIntro.isValid())
-		{
-			drawRSDKTexturedMesh(drawer, viewport, a.mOptions, a.mIntro, worldX, -6.0f, z,
-				0.0f, 0.0f, time * 0.55f, 1.0f);
-		}
-		else
-		{
-			drawIcon(drawer, entry.mData, x, y, (selected ? 0.62f : 0.52f) * scale, time, alpha);
-		}
-	}
+			drawRSDKTexturedMesh(drawer, viewport, a.mJPCartrid
