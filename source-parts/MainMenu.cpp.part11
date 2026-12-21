@@ -1,0 +1,130 @@
+", 3, Color(0.6f, 0.2f, 0.2f, mVisibility * 0.3f));
+	else
+	{
+		const uint32 value = ConfigurationImpl::instance().mActiveGameSettings->getValue((uint32)SharedDatabase::Setting::SETTING_FIX_GLITCHES);
+		if (value < 2)
+		{
+			const char* txt = (value == 0) ? "NO GLITCH FIXES" : "ONLY BASIC FIXES";
+			drawer.printText(global::mSmallfont, Vec2i(px, 1), txt, 3, Color(0.6f, 0.2f, 0.2f, mVisibility * 0.3f));
+		}
+	}
+	drawer.setBlendMode(BlendMode::OPAQUE);
+	drawer.performRendering();
+}
+
+void MainMenu::triggerStartNormalGame()
+{
+	playMenuSound(0x63);
+	mState = State::FADE_TO_DATASELECT;
+	GameApp::instance().getGameView().startFadingOut();
+}
+
+void MainMenu::triggerStartActSelect()
+{
+	playMenuSound(0x63);
+	mState = State::FADE_TO_ACTSELECT;
+	GameApp::instance().getGameView().startFadingOut();
+}
+
+void MainMenu::startNormalGame()
+{
+	// Init simulation
+	Game::instance().startIntoDataSelect();
+	GameApp::instance().onStartGame();
+	mMenuBackground->setGameStartedMenu();
+}
+
+void MainMenu::openActSelectMenu()
+{
+	// Init simulation
+	Game::instance().startIntoActSelect();
+	GameApp::instance().onStartGame();
+	mMenuBackground->setGameStartedMenu();
+}
+
+void MainMenu::openTimeAttack()
+{
+	playMenuSound(0x63);
+	mMenuBackground->openTimeAttackMenu();
+	mState = State::FADE_TO_SUBMENU;
+}
+
+void MainMenu::openOptions()
+{
+	playMenuSound(0x63);
+	mMenuBackground->openOptions();
+	mState = State::FADE_TO_SUBMENU;
+}
+
+void MainMenu::openExtras()
+{
+	playMenuSound(0x63);
+	mMenuBackground->openExtras();
+	mState = State::FADE_TO_SUBMENU;
+}
+
+void MainMenu::openMods()
+{
+	playMenuSound(0x63);
+	mMenuBackground->openMods();
+	mState = State::FADE_TO_SUBMENU;
+}
+
+void MainMenu::openLevelEditor()
+{
+#if defined(SUPPORT_IMGUI)
+	for (const Mod* mod : ModManager::instance().getActiveMods())
+	{
+		if (nullptr != mod && mod->mUniqueID == mEditorModID)
+		{
+			if (ModLevelEditor::openForMod(*mod))
+				playMenuSound(0x63);
+			return;
+		}
+	}
+#endif
+	RMX_LOG_WARNING("The selected Mod Level Editor is no longer available");
+}
+
+void MainMenu::refreshModLevelEditorEntry()
+{
+	const uint32 previousSelection = mMenuEntries.hasSelected() ? mMenuEntries.selected().mData : mainmenu::NORMAL_GAME;
+	for (size_t i = mMenuEntries.size(); i > 0; --i)
+	{
+		if (mMenuEntries[i - 1].mData == mainmenu::LEVEL_EDITOR)
+			mMenuEntries.destroy(i - 1);
+	}
+	mEditorModID.clear();
+
+#if defined(SUPPORT_IMGUI)
+	const std::vector<Mod*>& activeMods = ModManager::instance().getActiveMods();
+	for (auto it = activeMods.rbegin(); it != activeMods.rend(); ++it)
+	{
+		if (nullptr == *it || !(*it)->mEditorEnabled || (*it)->mEditorPalette.empty())
+			continue;
+
+		mEditorModID = (*it)->mUniqueID;
+		GameMenuEntry& entry = mMenuEntries.addEntry("MOD LEVEL EDITOR", mainmenu::LEVEL_EDITOR);
+		(void)entry;
+		for (size_t i = 0; i + 1 < mMenuEntries.size(); ++i)
+		{
+			if (mMenuEntries[i].mData == mainmenu::EXIT)
+			{
+				mMenuEntries.swapEntries(i, mMenuEntries.size() - 1);
+				break;
+			}
+		}
+		break;
+	}
+#endif
+	if (!mMenuEntries.setSelectedIndexByValue(previousSelection))
+		mMenuEntries.setSelectedIndexByValue(mainmenu::NORMAL_GAME);
+}
+
+void MainMenu::exitGame()
+{
+	AudioOut::instance().fadeOutChannel(0, 0.25f);
+	GameApp::instance().getGameView().startFadingOut(0.25f);
+	mMenuBackground->startTransition(MenuBackground::Target::TITLE);
+	mState = State::FADE_TO_EXIT;
+}
