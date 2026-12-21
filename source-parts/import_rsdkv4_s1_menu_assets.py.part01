@@ -1,0 +1,83 @@
+#!/usr/bin/env python3
+"""Import user-supplied decrypted RSDKv4 Sonic 1 menu assets into an S3AIR checkout.
+
+The proprietary PNG/R3D game assets are NOT bundled with this patch. This tool
+extracts only the menu files requested by their original RSDKv4 paths.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import shutil
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = "Sonic1_Data_rsdk_unpacked/"
+IMAGE_MAP = [
+    ("Data/Game/Menu/BG1.png", "BG1.png"),
+    ("Data/Game/Menu/Circle.png", "Circle.png"),
+    ("Data/Game/Menu/Intro.png", "Intro.png"),
+    ("Data/Game/Menu/Symbols.png", "Symbols.png"),
+    ("Data/Game/Menu/SonicLogo.png", "SonicLogo.png"),
+    ("Data/Game/Menu/ArrowButtons.png", "ArrowButtons.png"),
+    ("Data/Game/Menu/SegaID.png", "SegaID.png"),
+    ("Data/Game/Models/Package_JP.png", "Package_JP.png"),
+    ("Data/Game/Models/Package_US.png", "Package_US.png"),
+    ("Data/Game/Models/Package_EU.png", "Package_EU.png"),
+]
+MODEL_MAP = [
+    ("Data/Game/Models/BGCircle1.bin", "BGCircle1.r3d"),
+    ("Data/Game/Models/BGCircle2.bin", "BGCircle2.r3d"),
+    ("Data/Game/Models/BGLines.bin", "BGLines.r3d"),
+    ("Data/Game/Models/Button.bin", "Button.r3d"),
+    ("Data/Game/Models/ButtonH.bin", "ButtonH.r3d"),
+    ("Data/Game/Models/Cartridge.bin", "Cartridge.r3d"),
+    ("Data/Game/Models/JPCartridge.bin", "JPCartridge.r3d"),
+    ("Data/Game/Models/TimeAttack.bin", "TimeAttack.r3d"),
+    ("Data/Game/Models/Options.bin", "Options.r3d"),
+    ("Data/Game/Models/Leaderboards.bin", "Leaderboards.r3d"),
+    ("Data/Game/Models/Achievements.bin", "Achievements.r3d"),
+]
+
+def path_hash_prefix(path: str) -> str:
+    digest = bytearray(hashlib.md5(path.lower().encode("utf-8")).digest())
+    for offset in range(0, len(digest), 4):
+        digest[offset:offset + 4] = digest[offset:offset + 4][::-1]
+    return digest.hex()[:8]
+
+def resolve_asset(names: list[str], original_path: str, extension: str) -> str:
+    prefix = path_hash_prefix(original_path)
+    matches = [name for name in names if name.startswith(ROOT) and
+               Path(name).suffix.lower() == extension and
+               Path(name).stem.endswith("_" + prefix)]
+    if len(matches) != 1:
+        raise RuntimeError(
+            f"Could not uniquely resolve {original_path} (hash {prefix}); "
+            f"found {len(matches)} candidates"
+        )
+    return matches[0]
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("project", type=Path, help="S3AIR project root (contains Oxygen/)")
+    parser.add_argument("asset_zip", type=Path, help="Decrypted Sonic1_Data_rsdk_unpacked.zip")
+    parser.add_argument("--check-only", action="store_true", help="verify all assets without copying")
+    parser.add_argument("--force", action="store_true", help="replace existing imported files")
+    args = parser.parse_args()
+
+    project = args.project.expanduser().resolve()
+    archive = args.asset_zip.expanduser().resolve()
+    if not (project / "Oxygen/sonic3air/data").is_dir():
+        print(f"ERROR: not an S3AIR checkout (missing Oxygen/sonic3air/data): {project}", file=sys.stderr)
+        return 2
+    if not archive.is_file():
+        print(f"ERROR: asset ZIP not found: {archive}", file=sys.stderr)
+        return 2
+
+    images_out = project / "Oxygen/sonic3air/data/images/menu/rsdkv4"
+    models_out = project / "Oxygen/sonic3air/data/models/menu/rsdkv4"
+
+    try:
+        with zipfile.ZipFile(archive) as zf:
+          
