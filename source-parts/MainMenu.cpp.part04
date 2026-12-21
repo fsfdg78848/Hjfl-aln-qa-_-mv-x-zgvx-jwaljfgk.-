@@ -1,0 +1,99 @@
+r& drawer, float cx, float cy, float scale, float time, float alpha)
+	{
+		const float s = scale;
+		disc(drawer, cx + 1.5f * s, cy + 2.5f * s, 26.0f * s, 26.0f * s, fade(Color(0.15f, 0.02f, 0.02f, 1.0f), alpha * 0.20f));
+		disc(drawer, cx, cy, 26.0f * s, 26.0f * s, fade(Color(0.78f, 0.015f, 0.025f, 1.0f), alpha));
+		disc(drawer, cx - 1.5f * s, cy - 1.5f * s, 21.0f * s, 21.0f * s, fade(Color(0.89f, 0.89f, 0.89f, 1.0f), alpha));
+		disc(drawer, cx - 2.0f * s, cy - 2.0f * s, 17.5f * s, 17.5f * s, fade(Color(1.0f, 1.0f, 1.0f, 1.0f), alpha));
+		rotatedRect(drawer, cx, cy - 28.0f * s, 8.0f * s, 10.0f * s, -0.08f, fade(Color(0.78f, 0.015f, 0.025f, 1.0f), alpha));
+		rotatedRect(drawer, cx + 5.0f * s, cy - 33.0f * s, 14.0f * s, 5.0f * s, -0.08f, fade(Color(0.85f, 0.025f, 0.03f, 1.0f), alpha));
+		const float hand = -1.15f + time * 0.18f;
+		rotatedRect(drawer, cx + cosf(hand) * 5.0f * s, cy + sinf(hand) * 5.0f * s, 3.8f * s, 17.0f * s, hand + 1.5707963f, fade(Color(0.80f, 0.015f, 0.03f, 1.0f), alpha));
+		disc(drawer, cx, cy, 2.2f * s, 2.2f * s, fade(Color(0.75f, 0.0f, 0.02f, 1.0f), alpha), 16);
+	}
+
+	void flag(Drawer& drawer, float cx, float cy, float scale, float alpha)
+	{
+		const float s = scale;
+		rotatedRect(drawer, cx - 16.0f * s, cy, 2.6f * s, 62.0f * s, -0.06f, fade(Color(0.58f, 0.58f, 0.58f, 1.0f), alpha));
+		disc(drawer, cx - 16.0f * s, cy - 32.0f * s, 3.4f * s, 3.4f * s, fade(Color(0.78f, 0.78f, 0.78f, 1.0f), alpha), 14);
+		const int rows = 3;
+		const int cols = 4;
+		for (int y = 0; y < rows; ++y)
+		{
+			for (int x = 0; x < cols; ++x)
+			{
+				const float wave = sinf((float)x * 0.8f) * 2.5f * s;
+				const float px = cx - 13.0f * s + (float)x * 8.0f * s;
+				const float py = cy - 29.0f * s + (float)y * 8.0f * s + wave;
+				const Color c = (((x + y) & 1) == 0) ? Color(0.025f, 0.025f, 0.025f, 1.0f) : Color(1.0f, 1.0f, 1.0f, 1.0f);
+				rect(drawer, px, py, 8.2f * s, 8.2f * s, fade(c, alpha));
+			}
+		}
+	}
+
+	void gear(Drawer& drawer, float cx, float cy, float scale, float time, float alpha)
+	{
+		const float radius = 22.0f * scale;
+		disc(drawer, cx, cy, radius, radius, fade(Color(0.19f, 0.33f, 0.56f, 1.0f), alpha), 28);
+		for (int i = 0; i < 8; ++i)
+		{
+			const float a = time * 0.15f + (float)i * 0.785398f;
+			rotatedRect(drawer, cx + cosf(a) * radius * 0.9f, cy + sinf(a) * radius * 0.9f, 8.0f * scale, 6.0f * scale, a, fade(Color(0.19f, 0.33f, 0.56f, 1.0f), alpha));
+		}
+		disc(drawer, cx, cy, 8.0f * scale, 8.0f * scale, fade(Color(0.985f, 0.982f, 0.972f, 1.0f), alpha), 20);
+	}
+
+	void star(Drawer& drawer, float cx, float cy, float scale, float alpha)
+	{
+		Mesh mesh;
+		const Color color = fade(Color(0.10f, 0.58f, 0.88f, 1.0f), alpha);
+		for (int i = 0; i < 10; ++i)
+		{
+			const float a0 = -1.5707963f + (float)i * 0.6283185f;
+			const float a1 = a0 + 0.3141593f;
+			const float r0 = (i & 1) ? 10.0f * scale : 24.0f * scale;
+			const float r1 = (i & 1) ? 24.0f * scale : 10.0f * scale;
+			const Vec2f p0(cx + cosf(a0) * r0, cy + sinf(a0) * r0);
+			const Vec2f p1(cx + cosf(a1) * r1, cy + sinf(a1) * r1);
+			const float a2 = -1.5707963f + (float)(i + 1) * 0.6283185f;
+			const float r2 = ((i + 1) & 1) ? 10.0f * scale : 24.0f * scale;
+			triangle(mesh, Vec2f(cx, cy), p0, Vec2f(cx + cosf(a2) * r2, cy + sinf(a2) * r2), color);
+			triangle(mesh, p0, p1, Vec2f(cx + cosf(a2) * r2, cy + sinf(a2) * r2), color);
+		}
+		submit(drawer, mesh);
+	}
+
+	void drawIcon(Drawer& drawer, uint32 data, float cx, float cy, float scale, float time, float alpha)
+	{
+		if (data == mainmenu::NORMAL_GAME)
+			marker(drawer, cx, cy, scale, time, alpha);
+		else if (data == mainmenu::TIME_ATTACK)
+			stopwatch(drawer, cx, cy, scale, time, alpha);
+		else if (data == mainmenu::ACT_SELECT)
+			flag(drawer, cx, cy, scale, alpha);
+		else if (data == mainmenu::OPTIONS)
+			gear(drawer, cx, cy, scale, time, alpha);
+		else if (data == mainmenu::EXTRAS)
+			star(drawer, cx, cy, scale, alpha);
+		else if (data == mainmenu::MODS)
+		{
+			rotatedRect(drawer, cx - 5.0f * scale, cy, 16.0f * scale, 34.0f * scale, -0.35f, fade(Color(0.03f, 0.58f, 0.79f, 1.0f), alpha));
+			rotatedRect(drawer, cx + 5.0f * scale, cy, 16.0f * scale, 34.0f * scale, 0.35f, fade(Color(0.03f, 0.58f, 0.79f, 1.0f), alpha));
+		}
+	}
+
+	void badge(Drawer& drawer, const GameMenuEntry& entry, float x, float y, float scale, float time, float alpha, bool selected)
+	{
+		const float radius = 35.0f * scale;
+		disc(drawer, x, y, radius + 1.5f, radius + 1.5f, fade(Color(0.02f, 0.02f, 0.02f, 1.0f), alpha));
+		disc(drawer, x, y, radius, radius, fade(Color(1.0f, 0.96f, 0.0f, 1.0f), alpha));
+		drawIcon(drawer, entry.mData, x, y, 0.72f * scale, time, alpha);
+	}
+
+	void segaMark(Drawer& drawer, float x, float y, float alpha)
+	{
+		disc(drawer, x, y, 12.0f, 12.0f, fade(Color(0.91f, 0.93f, 0.95f, 1.0f), alpha));
+		ring(drawer, x, y, 10.0f, 8.0f, 0.0f, 6.2831853f, fade(Color(0.65f, 0.68f, 0.70f, 1.0f), alpha), 24);
+		rotatedRect(drawer, x, y, 12.0f, 2.0f, 0.785398f, fade(Color(0.0f, 0.55f, 0.82f, 1.0f), alpha));
+	}
