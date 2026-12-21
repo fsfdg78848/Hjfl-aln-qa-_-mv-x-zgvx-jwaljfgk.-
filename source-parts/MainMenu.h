@@ -64,7 +64,12 @@ private:
 
 	State mState = State::INACTIVE;
 	float mMenuAnimationTime = 0.0f;
+	float mCarouselPosition = 0.0f;
+	float mCarouselTarget = 0.0f;
+	float mCarouselVelocity = 0.0f;
+	float mMenuTouchLastX = 0.0f;
 	bool mMenuTouchDown = false;
+	bool mMenuTouchMoved = false;
 	Vec2f mMenuTouchStartPosition;
 	Vec2f mMenuTouchCurrentPosition;
 };
