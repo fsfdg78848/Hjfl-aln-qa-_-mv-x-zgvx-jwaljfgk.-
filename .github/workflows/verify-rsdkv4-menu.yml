@@ -1,0 +1,22 @@
+name: Verify RSDKv4 main menu patch
+
+on:
+  push:
+    branches:
+      - rsdkv4-main-menu-port
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  verify-source-fragments:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Verify reconstructed source checksums
+        run: python tools/verify_patch.py
