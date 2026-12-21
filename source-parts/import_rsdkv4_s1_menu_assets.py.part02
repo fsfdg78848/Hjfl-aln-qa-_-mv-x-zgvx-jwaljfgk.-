@@ -1,0 +1,58 @@
+  names = zf.namelist()
+            jobs = []
+            for original, output in IMAGE_MAP:
+                source = resolve_asset(names, original, ".png")
+                target = images_out / output
+                jobs.append((source, target, b"\x89PNG\r\n\x1a\n"))
+            for original, output in MODEL_MAP:
+                source = resolve_asset(names, original, ".r3d")
+                target = models_out / output
+                jobs.append((source, target, b"R3D\x00"))
+
+            problems = []
+            for source, target, signature in jobs:
+                data = zf.read(source)
+                if not data.startswith(signature):
+                    problems.append(f"invalid signature: {source}")
+                if target.exists() and not args.force:
+                    problems.append(f"destination already exists (use --force to replace): {target}")
+                print(f"[ok] {source} -> {target.relative_to(project)} ({len(data)} bytes)")
+            if problems:
+                for problem in problems:
+                    print("ERROR:", problem, file=sys.stderr)
+                return 3
+            if args.check_only:
+                print(f"Check passed: {len(jobs)} menu assets resolved. No files copied.")
+                return 0
+
+            # Stage every extracted asset before changing the project.
+            staging = project / ".rsdkv4_asset_stage"
+            if staging.exists():
+                shutil.rmtree(staging)
+            staged = []
+            for source, target, _ in jobs:
+                temp = staging / target.relative_to(project)
+                temp.parent.mkdir(parents=True, exist_ok=True)
+                temp.write_bytes(zf.read(source))
+                staged.append((temp, target))
+
+            backup_root = project / ".rsdkv4_assets_backup"
+            for temp, target in staged:
+                if target.exists():
+                    backup = backup_root / target.relative_to(project)
+                    backup.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(target, backup)
+            for temp, target in staged:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(temp, target)
+            shutil.rmtree(staging, ignore_errors=True)
+            print(f"Imported {len(staged)} menu assets.")
+            if backup_root.exists():
+                print(f"Replaced files backed up under: {backup_root}")
+            return 0
+    except (OSError, zipfile.BadZipFile, RuntimeError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 4
+
+if __name__ == "__main__":
+    raise SystemExit(main())
