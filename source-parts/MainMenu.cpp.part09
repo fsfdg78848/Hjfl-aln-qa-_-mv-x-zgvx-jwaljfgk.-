@@ -1,0 +1,140 @@
+;
+			drawer.printText(global::mSonicFontC, Recti((int)cx - 122, (int)(cy + 47.0f), 244, 22), title, 4,
+				Color(0.02f, 0.025f, 0.035f, alpha));
+		}
+
+		segaMark(drawer, width - 25.0f, height - 24.0f, alpha * 0.92f);
+	}
+}
+
+
+MainMenu::MainMenu(MenuBackground& menuBackground) :
+	mMenuBackground(&menuBackground)
+{
+	// Build up menu structure
+	{
+		mMenuEntries.reserve(8);
+		mMenuEntries.addEntry("NORMAL GAME", mainmenu::NORMAL_GAME);
+		mMenuEntries.addEntry("TIME ATTACK", mainmenu::TIME_ATTACK);
+		mMenuEntries.addEntry("ACT SELECT",  mainmenu::ACT_SELECT);
+		mMenuEntries.mNavigation = GameMenuEntries::Navigation::HORIZONTAL;
+		mMenuEntries.addEntry("OPTIONS",	 mainmenu::OPTIONS);
+		mMenuEntries.addEntry("EXTRAS",		 mainmenu::EXTRAS);
+		mMenuEntries.addEntry("MODS",		 mainmenu::MODS);
+
+	#if !defined(PLATFORM_ANDROID) && !defined(PLATFORM_IOS) && !defined(PLATFORM_WEB)
+		mMenuEntries.addEntry("EXIT",		 mainmenu::EXIT);
+	#endif
+	}
+
+	// Set defaults
+	mMenuEntries.mSelectedEntryIndex = 0;
+}
+
+MainMenu::~MainMenu()
+{
+}
+
+GameMenuBase::BaseState MainMenu::getBaseState() const
+{
+	switch (mState)
+	{
+		case State::APPEAR:				 return BaseState::FADE_IN;
+		case State::SHOW:				 return BaseState::SHOW;
+		case State::FADE_TO_TITLESCREEN: return BaseState::FADE_OUT;
+		case State::FADE_TO_DATASELECT:	 return BaseState::FADE_OUT;
+		case State::FADE_TO_SUBMENU:	 return BaseState::FADE_OUT;
+		default:						 return BaseState::INACTIVE;
+	}
+}
+
+void MainMenu::setBaseState(BaseState baseState)
+{
+	switch (baseState)
+	{
+		case BaseState::INACTIVE: mState = State::INACTIVE;  break;
+		case BaseState::FADE_IN:  mState = State::APPEAR;  break;
+		case BaseState::SHOW:  mState = State::SHOW;  break;
+		case BaseState::FADE_OUT: mState = State::FADE_TO_EXIT;  break;
+	}
+}
+
+void MainMenu::onFadeIn()
+{
+	refreshModLevelEditorEntry();
+	mState = State::APPEAR;
+
+	mMenuBackground->showPreview(false);
+	mMenuBackground->startTransition(MenuBackground::Target::SPLIT);
+
+	AudioOut::instance().stopSoundContext(AudioOut::CONTEXT_INGAME + AudioOut::CONTEXT_MUSIC);
+
+	// Play "Data Select" music inside this menu
+	AudioOut::instance().setMenuMusic(0x2f);
+
+	for (size_t i = 0; i < mMenuEntries.size(); ++i)
+	{
+		mMenuEntries[i].mAnimation.mVisibility = ((int)i == mMenuEntries.mSelectedEntryIndex) ? 1.0f : 0.0f;
+	}
+
+	// Check for unlocked secrets (needed when new game versions added secrets or reduced requirements)
+	Game::instance().checkForUnlockedSecrets(true);
+}
+
+bool MainMenu::canBeRemoved()
+{
+	return (mState == State::INACTIVE && mVisibility <= 0.0f);
+}
+
+void MainMenu::initialize()
+{
+	rsdkv4menu::loadAuthenticAssets();
+}
+
+void MainMenu::deinitialize()
+{
+}
+
+void MainMenu::keyboard(const rmx::KeyboardEvent& ev)
+{
+}
+
+void MainMenu::update(float timeElapsed)
+{
+	GameMenuBase::update(timeElapsed);
+	mMenuAnimationTime += timeElapsed;
+
+	// Don't react to input during transitions or while the modal Mod Level Editor is open.
+	bool modEditorOpen = false;
+#if defined(SUPPORT_IMGUI)
+	modEditorOpen = ModLevelEditor::isOpen();
+#endif
+	if (mState == State::SHOW && !modEditorOpen)
+	{
+		// Update menu entries
+		const GameMenuEntries::UpdateResult result = mMenuEntries.update();
+		if (result != GameMenuEntries::UpdateResult::NONE)
+		{
+			playMenuSound(0x5b);
+		}
+
+		// Native touch interaction for the carousel: swipe horizontally to browse,
+		// tap a side badge to focus it, and tap the focused badge to activate it.
+		bool touchStartRequested = false;
+		const std::vector<InputManager::Touch>& touches = InputManager::instance().getActiveTouches();
+		if (!touches.empty())
+		{
+			const Vec2f touchPosition(touches[0].mPosition.x * mRect.width, touches[0].mPosition.y * mRect.height);
+			if (!mMenuTouchDown)
+			{
+				mMenuTouchDown = true;
+				mMenuTouchStartPosition = touchPosition;
+			}
+			mMenuTouchCurrentPosition = touchPosition;
+		}
+		else if (mMenuTouchDown)
+		{
+			mMenuTouchDown = false;
+			const Vec2f touchEnd = mMenuTouchCurrentPosition;
+			const float menuCenterX = mRect.width * 0.5f;
+			const float
