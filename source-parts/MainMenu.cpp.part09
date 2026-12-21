@@ -1,4 +1,4 @@
-";
+;
 			drawer.printText(global::mSonicFontC, Recti((int)cx - 122, (int)(cy + 47.0f), 244, 22), title, 4,
 				Color(0.02f, 0.025f, 0.035f, alpha));
 		}
@@ -137,4 +137,4 @@ void MainMenu::update(float timeElapsed)
 			mMenuTouchDown = false;
 			const Vec2f touchEnd = mMenuTouchCurrentPosition;
 			const float menuCenterX = mRect.width * 0.5f;
-			const floa
+			const float
