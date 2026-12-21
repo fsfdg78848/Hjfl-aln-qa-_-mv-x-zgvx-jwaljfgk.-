@@ -1,4 +1,4 @@
-;
+";
 			drawer.printText(global::mSonicFontC, Recti((int)cx - 122, (int)(cy + 47.0f), 244, 22), title, 4,
 				Color(0.02f, 0.025f, 0.035f, alpha));
 		}
@@ -54,7 +54,7 @@ void MainMenu::setBaseState(BaseState baseState)
 	{
 		case BaseState::INACTIVE: mState = State::INACTIVE;  break;
 		case BaseState::FADE_IN:  mState = State::APPEAR;  break;
-		case BaseState::SHOW:  mState = State::SHOW;  break;
+		case BaseState::SHOW:	  mState = State::SHOW;  break;
 		case BaseState::FADE_OUT: mState = State::FADE_TO_EXIT;  break;
 	}
 }
