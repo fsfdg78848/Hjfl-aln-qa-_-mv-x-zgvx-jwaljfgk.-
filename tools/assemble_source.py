@@ -1,89 +1,114 @@
 #!/usr/bin/env python3
-"""Assemble and safely apply the RSDKv4 menu port source from this repository."""
+"""Verify and apply the Phase 2 RSDKv4 menu source to an S3AIR checkout."""
 from __future__ import annotations
 import argparse
+import gzip
 import hashlib
 import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
 
-EXPECTED_CPP = "0d97f3705ba010cc5977e3f6c6adad207d21b707d592bfb76c132e557959588c"
-EXPECTED_HEADER = "0943f0c190696bd3270d5dfc6652547de9493e1f043e5018b442243c81efac1d"
-EXPECTED_IMPORTER = "6a91316da39961eb611c86ee45fccc4a390f5e4fe0a42262921e63bae5a431b8"
-BASE_CPP = "4f7c44ad56fc8c580029f598092d5e86dbc2ac5101233ab3adfb3db0bc4fce9e"
-BASE_HEADER = "dabd16854daade1bf19b44f0e7846bd1170e5c9522d870982bbff75bcefb8741"
+CPP_SHA256 = "fc55c4fe0f1021bab04a4f38dfa02d7c869fa0aa3adc9cf2c4a69135714a362a"
+HEADER_SHA256 = "cc1cc7971d69516af9c921810834b653c0ba5bc5528a6e2e3afcf7a6bb48971f"
+IMPORTER_SHA256 = "6a91316da39961eb611c86ee45fccc4a390f5e4fe0a42262921e63bae5a431b8"
+BASE_CPP_SHA256 = "4f7c44ad56fc8c580029f598092d5e86dbc2ac5101233ab3adfb3db0bc4fce9e"
+BASE_HEADER_SHA256 = "dabd16854daade1bf19b44f0e7846bd1170e5c9522d870982bbff75bcefb8741"
 
-def digest(data: bytes) -> str:
+def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
-def join_parts(folder: Path, prefix: str, count: int, expected_hash: str) -> bytes:
-    parts = [folder / f"{prefix}.part{i:02d}" for i in range(1, count + 1)]
-    missing = [p.name for p in parts if not p.is_file()]
+def read_parts(folder: Path, prefix: str, count: int, expected: str) -> bytes:
+    files = [folder / f"{prefix}.part{i:02d}" for i in range(1, count + 1)]
+    missing = [p.name for p in files if not p.is_file()]
     if missing:
-        raise RuntimeError("Missing source parts: " + ", ".join(missing))
-    data = b"".join(p.read_bytes() for p in parts)
-    actual = digest(data)
-    if actual != expected_hash:
-        raise RuntimeError(
-            f"{prefix} checksum mismatch: expected {expected_hash}, got {actual}. "
-            "Do not apply this partial or altered source."
-        )
+        raise RuntimeError("Missing source part(s): " + ", ".join(missing))
+    data = b"".join(p.read_bytes() for p in files)
+    if sha(data) != expected:
+        raise RuntimeError(f"{prefix} integrity check failed; expected {expected}, got {sha(data)}")
     return data
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("project", type=Path, help="S3AIR source root (contains Oxygen/)")
-    parser.add_argument("--check-only", action="store_true", help="verify source and target without changing files")
+    parser.add_argument("project", type=Path, help="S3AIR project root containing Oxygen/")
+    parser.add_argument("--check-only", action="store_true", help="verify without changing files")
+    parser.add_argument("--force", action="store_true", help="allow source mismatch, but back up first")
     args = parser.parse_args()
 
-    repo = Path(__file__).resolve().parent.parent
-    parts = repo / "source-parts"
-    project = args.project.expanduser().resolve()
-    cpp_data = join_parts(parts, "MainMenu.cpp", 11, EXPECTED_CPP)
+    patch_root = Path(__file__).resolve().parent.parent
+    parts = patch_root / "source-parts"
+    try:
+        compressed = (parts / "MainMenu_Phase2.cpp.gz").read_bytes()
+        cpp = gzip.decompress(compressed)
+    except (OSError, gzip.BadGzipFile) as exc:
+        raise RuntimeError(f"Cannot read Phase 2 C++ source archive: {exc}") from exc
+    if sha(cpp) != CPP_SHA256:
+        raise RuntimeError(f"MainMenu.cpp SHA256 mismatch: {sha(cpp)}")
+
     header_path = parts / "MainMenu.h"
-    if not header_path.is_file() or digest(header_path.read_bytes()) != EXPECTED_HEADER:
-        raise RuntimeError("MainMenu.h is missing or its SHA-256 does not match the verified patch.")
-    header_data = header_path.read_bytes()
-    importer_data = join_parts(parts, "import_rsdkv4_s1_menu_assets.py", 2, EXPECTED_IMPORTER)
+    if not header_path.is_file():
+        raise RuntimeError("Missing source-parts/MainMenu.h")
+    header = header_path.read_bytes()
+    if sha(header) != HEADER_SHA256:
+        raise RuntimeError(f"MainMenu.h SHA256 mismatch: {sha(header)}")
+    importer = read_parts(parts, "import_rsdkv4_s1_menu_assets.py", 2, IMPORTER_SHA256)
 
-    cpp_target = project / "Oxygen/sonic3air/source/sonic3air/menu/MainMenu.cpp"
-    header_target = project / "Oxygen/sonic3air/source/sonic3air/menu/MainMenu.h"
-    if not cpp_target.is_file() or not header_target.is_file():
-        raise RuntimeError("This is not a complete S3AIR source tree: MainMenu.cpp/.h not found.")
+    project = args.project.expanduser().resolve()
+    if not (project / "Oxygen").is_dir():
+        raise RuntimeError(f"Not an S3AIR project root (missing Oxygen/): {project}")
+    files = {
+        "Oxygen/sonic3air/source/sonic3air/menu/MainMenu.cpp": (cpp, BASE_CPP_SHA256, CPP_SHA256),
+        "Oxygen/sonic3air/source/sonic3air/menu/MainMenu.h": (header, BASE_HEADER_SHA256, HEADER_SHA256),
+    }
+    states = {}
+    for rel, (replacement, base_hash, patched_hash) in files.items():
+        target = project / rel
+        if not target.is_file():
+            raise RuntimeError(f"Missing target file: {target}")
+        current = sha(target.read_bytes())
+        if current == patched_hash:
+            state = "already-applied"
+        elif current == base_hash:
+            state = "ready"
+        elif args.force:
+            state = "forced"
+        else:
+            raise RuntimeError(f"Source mismatch: {target}\nCurrent SHA256: {current}\nExpected base: {base_hash}\nNo files changed.")
+        states[rel] = state
+        print(f"[{state}] {rel}")
 
-    current_cpp = digest(cpp_target.read_bytes())
-    current_header = digest(header_target.read_bytes())
-    already_applied = current_cpp == EXPECTED_CPP and current_header == EXPECTED_HEADER
-    if not already_applied and (current_cpp != BASE_CPP or current_header != BASE_HEADER):
-        raise RuntimeError(
-            "Target source version does not match the verified S3AIR base. "
-            "No files were changed. Use the patch ZIP for its version-aware applier."
-        )
-
-    importer_target = repo / "tools/import_rsdkv4_s1_menu_assets.py"
+    if all(state == "already-applied" for state in states.values()):
+        print("Phase 2 is already applied.")
+        return 0
     if args.check_only:
-        print("Patch source SHA-256: OK")
-        print("Asset importer SHA-256: OK")
-        print("Target source:", "already patched" if already_applied else "matches expected base")
-        print("No files changed.")
+        print("Check passed. No files changed.")
         return 0
 
-    if already_applied:
-        print("Menu source is already applied; leaving project files unchanged.")
-    else:
-        backup = project / (".rsdkv4_menu_backup" / datetime.now().strftime("%Y%m%d_%H%M%S"))
-        backup.mkdir(parents=True, exist_ok=False)
-        shutil.copy2(cpp_target, backup / "MainMenu.cpp")
-        shutil.copy2(header_target, backup / "MainMenu.h")
-        cpp_target.write_bytes(cpp_data)
-        header_target.write_bytes(header_data)
-        print("Applied menu source. Backup:", backup)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    backup = project / ".rsdkv4_menu_backup" / stamp
+    backup.mkdir(parents=True, exist_ok=False)
+    for rel in files:
+        target = project / rel
+        saved = backup / rel
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(target, saved)
 
+    try:
+        for rel, (replacement, _, _) in files.items():
+            if states[rel] != "already-applied":
+                (project / rel).write_bytes(replacement)
+    except Exception:
+        for rel in files:
+            saved = backup / rel
+            if saved.exists():
+                shutil.copy2(saved, project / rel)
+        raise
+
+    importer_target = patch_root / "tools/import_rsdkv4_s1_menu_assets.py"
     importer_target.parent.mkdir(parents=True, exist_ok=True)
-    importer_target.write_bytes(importer_data)
-    print("Created asset importer:", importer_target)
-    print("Next: python", importer_target, project, "<decrypted-Sonic1-data.zip> --check-only")
+    importer_target.write_bytes(importer)
+    print(f"Phase 2 applied. Backup: {backup}")
+    print(f"Asset importer restored to: {importer_target}")
     return 0
 
 if __name__ == "__main__":
